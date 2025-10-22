@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Chubb Limited - Shares Outstanding</title>
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    margin: 2em;
+    background-color: #f9f9f9;
+    color: #333;
+  }
+  h1 {
+    text-align: center;
+    margin-bottom: 1em;
+  }
+  .data-section {
+    max-width: 600px;
+    margin: 0 auto;
+    background: #fff;
+    padding: 1em;
+    border-radius: 8px;
+    box-shadow: 0 0 10px rgba(0,0,0,0.1);
+  }
+  .item {
+    margin: 0.5em 0;
+  }
+  .label {
+    font-weight: bold;
+  }
+</style>
+</head>
+<body>
+<h1 id="entity-title">Chubb Limited</h1>
+<div class="data-section">
+  <div class="item">
+    <span class="label">Entity Name:</span> <span id="share-entity-name">Chubb Limited</span>
+  </div>
+  <div class="item">
+    <span class="label">Maximum Shares Outstanding:</span>
+    <span id="share-max-value"></span> (FY <span id="share-max-fy"></span>)
+  </div>
+  <div class="item">
+    <span class="label">Minimum Shares Outstanding:</span>
+    <span id="share-min-value"></span> (FY <span id="share-min-fy"></span>)
+  </div>
+</div>
+<script>
+// Utility function to parse URL parameters
+function getQueryParam(param) {
+  const params = new URLSearchParams(window.location.search);
+  return params.get(param);
+}
+
+// Function to fetch data from SEC API
+async function fetchData(cik) {
+  const url = `https://data.sec.gov/api/xbrl/companyconcept/CIK${cik}/dei/EntityCommonStockSharesOutstanding.json`;
+  const headers = {
+    'User-Agent': 'MyApp/1.0 (your.email@example.com)'
+  };
+  try {
+    const response = await fetch(url, { headers });
+    if (!response.ok) {
+      throw new Error('Network response was not ok');
+    }
+    return await response.json();
+  } catch (error) {
+    console.error('Fetch error:', error);
+    return null;
+  }
+}
+
+// Function to process data and update DOM
+function processData(data) {
+  if (!data || !data.entityName || !data.units || !data.units.shares) {
+    alert('Invalid data received');
+    return;
+  }
+  const entityName = data.entityName;
+  const shares = data.units.shares;
+  // Filter for fy > 2020 and val is numeric
+  const filtered = shares.filter(s => {
+    if (s.fy && s.val !== undefined && s.val !== null && !isNaN(s.val)) {
+      return parseInt(s.fy) > 2020;
+    }
+    return false;
+  });
+  if (filtered.length === 0) {
+    alert('No data for fy > 2020 with valid val');
+    return;
+  }
+  // Find max and min
+  let maxEntry = filtered[0];
+  let minEntry = filtered[0];
+  for (const s of filtered) {
+    if (s.val > maxEntry.val) {
+      maxEntry = s;
+    }
+    if (s.val < minEntry.val) {
+      minEntry = s;
+    }
+  }
+  // Save to data.json
+  const saveData = {
+    entityName: entityName,
+    max: { val: maxEntry.val, fy: maxEntry.fy },
+    min: { val: minEntry.val, fy: minEntry.fy }
+  };
+  // Save to localStorage as a stand-in for saving file
+  localStorage.setItem('data.json', JSON.stringify(saveData));
+
+  // Update DOM
+  document.getElementById('entity-title').textContent = entityName;
+  document.getElementById('share-entity-name').textContent = entityName;
+  document.getElementById('share-max-value').textContent = maxEntry.val;
+  document.getElementById('share-max-fy').textContent = maxEntry.fy;
+  document.getElementById('share-min-value').textContent = minEntry.val;
+  document.getElementById('share-min-fy').textContent = minEntry.fy;
+}
+
+// Main execution
+(async () => {
+  let cik = getQueryParam('CIK');
+  if (!cik) {
+    // Default to Chubb Limited CIK
+    cik = '0000896159';
+  }
+  // Remove leading zeros if present
+  cik = cik.replace(/^0+/, '');
+  // Fetch and process data
+  const data = await fetchData(cik);
+  if (data) {
+    processData(data);
+  } else {
+    document.body.innerHTML = '<p>Failed to fetch data. Please check the CIK or try again later.</p>';
+  }
+})();
+</script>
+<!-- Embed uid.txt as-is -->
+<pre style="display:none;">
+NjQ2NzMzOTAzMTIwMzQ0MzY2MTY5NTU2MjQ2MDIwMjQzODE0OTAyMTU3NDIyMDY2MzA2Mzc0MTE0OTk2NjExMDE4NTQ1Mzc5MzkxOTA=
+</pre>
+</body>
+</html>
